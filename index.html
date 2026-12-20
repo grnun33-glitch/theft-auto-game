@@ -1887,6 +1887,71 @@ returnToMenu = function() {
     originalReturnToMenu();
 };
 
+
+/* =========================================================
+   V0.9.1 CHROMEBOOK PERFORMANCE FIX
+   Simplifies building geometry so the world loads faster.
+========================================================= */
+
+createBuilding = function(x, z, suburban = false, harbor = false) {
+    const width = (suburban ? 18 : 14) + Math.random() * 10;
+    const depth = (suburban ? 18 : 14) + Math.random() * 10;
+
+    let height = suburban
+        ? 8 + Math.random() * 14
+        : 18 + Math.random() * 55;
+
+    if (harbor && !suburban) {
+        height = 35 + Math.random() * 65;
+    }
+
+    const material =
+        mats.building[Math.floor(Math.random() * mats.building.length)];
+
+    // Main building
+    box(x, height / 2 + .35, z, width, height, depth, material);
+
+    // Roof
+    box(
+        x, height + .45, z,
+        width + .5, .3, depth + .5,
+        mats.metal
+    );
+
+    // A small number of windows instead of hundreds per building
+    const windowMaterial = mats.window;
+
+    for (const side of [-1, 1]) {
+        for (let floor = 1; floor <= 3; floor++) {
+            const y = Math.min(floor * 4, height - 2);
+
+            box(
+                x - width * .22, y,
+                z + side * (depth / 2 + .05),
+                2, 2, .08,
+                windowMaterial
+            );
+
+            box(
+                x + width * .22, y,
+                z + side * (depth / 2 + .05),
+                2, 2, .08,
+                windowMaterial
+            );
+        }
+    }
+
+    // Front entrance
+    box(
+        x, 1.5, z + depth / 2 + .06,
+        2, 3, .12,
+        mats.metal
+    );
+};
+
+console.log("THEFT AUTO V0.9.1 performance fix loaded.");
+
+     
 console.log("THEFT AUTO V0.9 realism and character voices loaded.");
 
  
