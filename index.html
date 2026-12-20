@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -70,7 +71,7 @@ h2{color:#4ce8dc}
   <p><b>Alex and Mia. Thirteen chapters. Seven endings.</b></p>
   <button id="startButton">START STORY MODE</button>
   <p class="small">Free Play is planned for a future update.</p>
-  <p class="small">VERSION 0.8 • HARBOR CITY UPDATE</p>
+  <p class="small">VERSION 1.0 • OPEN WORLD MISSIONS UPDATE</p>
  </div>
 </div>
 
@@ -84,6 +85,7 @@ h2{color:#4ce8dc}
   <p><b>Mouse:</b> Look around</p>
   <p><b>E:</b> Collect items / enter or exit cars</p>
   <p><b>I:</b> Open inventory</p>
+  <p><b>M:</b> Open mission board</p>
   <p><b>LEFT ARROW:</b> Switch to Alex</p>
   <p><b>RIGHT ARROW:</b> Switch to Mia</p>
   <p><b>TAB:</b> Switch to the other character</p>
@@ -112,13 +114,13 @@ h2{color:#4ce8dc}
  <div id="mission">
   <b style="color:#4ce8dc">STORY MISSION</b>
   <p id="missionText">Find the green marker!</p>
-  <span id="missionCount">Missions: 0 / 13</span>
+  <span id="missionCount">Missions: 0 / 265</span>
  </div>
  <div id="message"></div>
  <div id="speed"></div>
  <div id="pickupHint"></div>
  <canvas id="minimap" width="140" height="140"></canvas>
- <div id="help">WASD MOVE | SHIFT SPRINT | SPACE JUMP | E COLLECT / CAR | I INVENTORY | ← ALEX | → MIA | ESC PAUSE</div>
+ <div id="help">WASD MOVE | SHIFT SPRINT | SPACE JUMP | E COLLECT / CAR | I INVENTORY | M MISSIONS | ← ALEX | → MIA | ESC PAUSE</div>
 </div>
 
 <button id="pause">PAUSE</button>
@@ -194,7 +196,9 @@ let currentCharacter="Alex";
 let storyLocked=false,voiceOn=true,audioContext=null;
 let lastFootstep=0,health=100,stamina=100;
 let currentPickup=null,sprinting=false;
-let harborUnlocked=false;
+
+// Both cities are available from the beginning.
+let harborUnlocked=true;
 
 const WORLD_X_MIN=-1100;
 const WORLD_X_MAX=3300;
@@ -221,22 +225,10 @@ const chapters=[
  ["The Ending","The story reaches its conclusion."]
 ];
 
-// Chapters 1 and 2 are in the original city.
-// Chapter 3 and the remaining missions are in Harbor City.
 const missionSpots=[
- [35,35],
- [180,-70],
- [2200,0],
- [2400,-350],
- [2750,300],
- [2050,600],
- [2950,-650],
- [2500,750],
- [3100,200],
- [1800,-700],
- [2800,-850],
- [2250,850],
- [3050,850]
+ [35,35],[180,-70],[2200,0],[2400,-350],[2750,300],
+ [2050,600],[2950,-650],[2500,750],[3100,200],
+ [1800,-700],[2800,-850],[2250,850],[3050,850]
 ];
 
 const choicePairs=[
@@ -264,8 +256,6 @@ const inventory={
  medicalSpray:0,energyDrink:0,water:0,sportsDrink:0
 };
 
-// Health items ONLY restore health.
-// Stamina items ONLY restore stamina.
 const items={
  zombix:{name:"Zombix",icon:"🧃",type:"Health",description:"A special fictional recovery drink.",effect:"Restores 55 health.",health:55,stamina:0},
  firstAid:{name:"First Aid Kit",icon:"🩹",type:"Health",description:"A first-aid supply kit.",effect:"Restores 75 health.",health:75,stamina:0},
@@ -398,11 +388,8 @@ function onKeyDown(e){
  if(["Space","Tab","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code))e.preventDefault();
  keys[e.code]=true;
  if(e.repeat)return;
-
- // Arrow keys select a specific character.
  if(e.code==="ArrowLeft"){selectCharacter("Alex");return}
  if(e.code==="ArrowRight"){selectCharacter("Mia");return}
-
  if(e.code==="KeyE")interact();
  if(e.code==="Tab")switchCharacter();
  if(e.code==="KeyI")openInventory();
@@ -554,18 +541,15 @@ function createCity(){
  beach.rotation.x=-Math.PI/2;beach.position.set(1000,-.25,0);scene.add(beach);
 }
 
-// Second, large city: Harbor City.
 function createHarborCity(){
  const centerX=2600;
  box(centerX,-.72,0,1500,1,2300,mats.grass);
 
- // Waterfront and docks.
  const harborWater=new THREE.Mesh(new THREE.PlaneGeometry(280,2100),
   new THREE.MeshStandardMaterial({color:0x176d91,metalness:.2,roughness:.3}));
  harborWater.rotation.x=-Math.PI/2;
  harborWater.position.set(3330,-.25,0);scene.add(harborWater);
 
- // Large road grid.
  for(let i=0;i<9;i++){
   const x=1900+i*160;
   box(x,.03,0,18,.14,1900,mats.road);
@@ -579,7 +563,6 @@ function createHarborCity(){
   box(centerX,.14,z+11,1450,.25,3,mats.sidewalk);
  }
 
- // District blocks: downtown, suburbs and waterfront.
  for(let x=0;x<8;x++){
   for(let z=-8;z<9;z++){
    const cx=1980+x*160+65;
@@ -592,7 +575,6 @@ function createHarborCity(){
   }
  }
 
- // Shopping and park areas.
  const parkMat=new THREE.MeshStandardMaterial({color:0x43844c});
  box(2200,.18,-800,250,.3,150,parkMat);
  for(let i=0;i<10;i++)createPalm(2100+(i%5)*45,-850+Math.floor(i/5)*70);
@@ -601,7 +583,6 @@ function createHarborCity(){
  box(2940,7,650,170,14,100,mallMat);
  box(2940,14.2,650,175,.6,105,mats.metal);
 
- // Docks and warehouses.
  const warehouseMat=new THREE.MeshStandardMaterial({color:0x6c7d83});
  for(let i=0;i<4;i++){
   box(3150,9,-650+i*120,100,18,65,warehouseMat);
@@ -609,7 +590,6 @@ function createHarborCity(){
  }
 }
 
-// Long road and bridge linking the two cities.
 function createHighway(){
  const roadMat=new THREE.MeshStandardMaterial({color:0x30383d});
  const bridgeMat=new THREE.MeshStandardMaterial({color:0x69777c,metalness:.25});
@@ -619,28 +599,26 @@ function createHighway(){
  for(let x=1000;x<2050;x+=40){
   box(x,1.02,0,12,.04,.35,mats.line);
  }
- // Bridge supports.
  for(let x=1080;x<1980;x+=100){
   box(x,-4,0,5,9,5,mats.metal);
  }
- // Side rails.
  box(1510,2.2,-17,1050,2.5,.7,mats.metal);
  box(1510,2.2,17,1050,2.5,.7,mats.metal);
 }
 
-// A gate keeps Harbor City inaccessible until Chapter 3.
+// Harbor City is open immediately. The gate remains invisible.
 let harborGate;
 function createHarborGate(){
  harborGate=new THREE.Group();
  const gateMat=new THREE.MeshStandardMaterial({color:0xd4a43b,metalness:.5});
  box(1130,4,0,3,8,38,gateMat,harborGate);
- const sign=box(1130,8,0,1,2,15,new THREE.MeshStandardMaterial({color:0x172c3b}),harborGate);
+ box(1130,8,0,1,2,15,new THREE.MeshStandardMaterial({color:0x172c3b}),harborGate);
  scene.add(harborGate);
+ harborGate.visible=false;
 }
 function updateHarborGate(){
- if(!harborGate)return;
- harborUnlocked=story.chapter>=2;
- harborGate.visible=!harborUnlocked;
+ harborUnlocked=true;
+ if(harborGate)harborGate.visible=false;
 }
 
 function createCharacter(name){
@@ -677,8 +655,6 @@ function updateCharacterVisibility(){
  for(const name of ["Alex","Mia"])characterGroups[name].group.visible=name===currentCharacter&&!driving;
  $("characterTag").textContent="Playing: "+currentCharacter;
 }
-
-// Explicit selection means the left arrow always selects Alex and right always selects Mia.
 function selectCharacter(name){
  if(!started||paused||driving||storyLocked||$("inventory").style.display==="flex")return;
  if(name===currentCharacter)return;
@@ -768,7 +744,6 @@ function createWorldPickups(){
   ["water",70,-45],["sportsDrink",-90,-60],
   ["firstAid",330,290],["adrenaline",-320,180],
   ["firstAid",620,430],["food",-620,-450],
-  // Harbor City supplies.
   ["firstAid",2200,0],["adrenaline",2300,-250],
   ["zombix",2500,400],["water",2750,-400],
   ["food",2950,550],["sportsDrink",3100,-550],
@@ -874,7 +849,6 @@ function updatePlayer(dt){
  if(sprinting)stamina=Math.max(0,stamina-24*dt);
  else stamina=Math.min(100,stamina+19*dt);
 
- // Slow passive health regeneration.
  health=Math.min(100,health+.65*dt);
  updateMeters();
 
@@ -900,15 +874,13 @@ function updatePlayer(dt){
  verticalVelocity-=20*dt;char.group.position.y+=verticalVelocity*dt;
  if(char.group.position.y<0){char.group.position.y=0;verticalVelocity=0;onGround=true}
 
- // Before Chapter 3, the bridge entrance is blocked.
- let maxX=harborUnlocked?WORLD_X_MAX:1085;
- char.group.position.x=THREE.MathUtils.clamp(char.group.position.x,WORLD_X_MIN,maxX);
- char.group.position.z=THREE.MathUtils.clamp(char.group.position.z,-WORLD_Z_LIMIT,WORLD_Z_LIMIT);
+ char.group.position.x=THREE.MathUtils.clamp(
+  char.group.position.x,WORLD_X_MIN,WORLD_X_MAX
+ );
+ char.group.position.z=THREE.MathUtils.clamp(
+  char.group.position.z,-WORLD_Z_LIMIT,WORLD_Z_LIMIT
+ );
 
- if(!harborUnlocked&&char.group.position.x>=1080){
-  showMessage("Harbor City opens in Chapter 3!");
-  char.group.position.x=1078;
- }
  characters[currentCharacter].position.copy(char.group.position);
 }
 
@@ -943,13 +915,13 @@ function updateCars(dt){
  car.group.position.x+=Math.sin(car.rotation)*car.velocity*dt;
  car.group.position.z+=Math.cos(car.rotation)*car.velocity*dt;
 
- const maxX=harborUnlocked?WORLD_X_MAX:1085;
- car.group.position.x=THREE.MathUtils.clamp(car.group.position.x,WORLD_X_MIN,maxX);
- car.group.position.z=THREE.MathUtils.clamp(car.group.position.z,-WORLD_Z_LIMIT,WORLD_Z_LIMIT);
- if(!harborUnlocked&&car.group.position.x>=1080){
-  car.group.position.x=1078;car.velocity=0;
-  showMessage("Harbor City opens in Chapter 3!");
- }
+ car.group.position.x=THREE.MathUtils.clamp(
+  car.group.position.x,WORLD_X_MIN,WORLD_X_MAX
+ );
+ car.group.position.z=THREE.MathUtils.clamp(
+  car.group.position.z,-WORLD_Z_LIMIT,WORLD_Z_LIMIT
+ );
+
  car.wheels.forEach(w=>w.rotation.x+=car.velocity*dt*1.5);
  speed=Math.round(Math.abs(car.velocity)*2.2);
  $("speed").textContent=speed+" MPH";
@@ -969,14 +941,11 @@ function completeMission(){
  missions++;
  story.chapter++;
 
- // Chapter 3 unlocks Harbor City.
- if(story.chapter>=2){
-  harborUnlocked=true;
-  updateHarborGate();
- }
+ harborUnlocked=true;
+ updateHarborGate();
 
  $("money").textContent="$"+money.toLocaleString();
- $("missionCount").textContent="Missions: "+missions+" / 13";
+ $("missionCount").textContent="Missions: "+missions+" / 265";
  playSound("success");
 
  if(story.chapter>=13){saveGame();showEnding();return}
@@ -985,11 +954,7 @@ function completeMission(){
  $("chapterTag").textContent="CHAPTER "+(story.chapter+1)+" / 13";
  $("missionText").textContent=chapters[story.chapter][0]+": "+chapters[story.chapter][1];
 
- if(story.chapter===2){
-  showMessage("CHAPTER COMPLETE! HARBOR CITY UNLOCKED!");
- }else{
-  showMessage("CHAPTER COMPLETE! +$"+(500+completedChapter*100));
- }
+ showMessage("CHAPTER COMPLETE! +$"+(500+completedChapter*100));
  chooseStoryDecision(completedChapter);
  saveGame();
 }
@@ -1027,8 +992,7 @@ function startChapterCutscene(){
  $("cutsceneText").textContent=chapter[1]+" Alex and Mia are ready to continue.";
  $("cutscene").style.display="flex";
  paused=true;storyLocked=true;
- if(story.chapter===2)speak("Alex: This is Harbor City. Mia: Looks like we have a lot of ground to cover.");
- else speak(chapter[1]);
+ speak(chapter[1]);
 }
 function continueCutscene(){
  $("cutscene").style.display="none";
@@ -1061,7 +1025,7 @@ function showEnding(){
  }
  $("endingTitle").textContent=title;
  $("endingDescription").textContent=description;
- $("endingStats").textContent="Missions: "+missions+" | Money: $"+money.toLocaleString()+" | Decisions: "+story.choices.length;
+ $("endingStats").textContent="Story missions: "+missions+" | Money: $"+money.toLocaleString()+" | Decisions: "+story.choices.length;
  $("endingScreen").style.display="flex";saveGame();
 }
 
@@ -1084,7 +1048,6 @@ function updateMinimap(){
  ctx.clearRect(0,0,140,140);
  ctx.fillStyle="#263b43";ctx.fillRect(0,0,140,140);
 
- // Draw a simplified view of both cities and the connecting bridge.
  ctx.fillStyle="#536a55";ctx.fillRect(3,25,45,90);
  ctx.fillStyle="#536a55";ctx.fillRect(82,25,55,90);
  ctx.fillStyle="#247c9d";ctx.fillRect(48,25,34,90);
@@ -1108,9 +1071,9 @@ function updateStoryUI(){
  const index=Math.min(story.chapter,12);
  $("chapterTag").textContent="CHAPTER "+(index+1)+" / 13";
  $("missionText").textContent=chapters[index][0]+": "+chapters[index][1];
- $("missionCount").textContent="Missions: "+missions+" / 13";
+ $("missionCount").textContent="Missions: "+missions+" / 265";
  $("money").textContent="$"+money.toLocaleString();
- setMissionPosition(index);
+ if(!activeSideMission)setMissionPosition(index);
 }
 
 function saveGame(){
@@ -1143,7 +1106,7 @@ function loadGame(){
     if(collected&&pickups[i]){pickups[i].active=false;pickups[i].group.visible=false}
    });
   }
-  harborUnlocked=story.chapter>=2;
+  harborUnlocked=true;
   if(story.chapter<13)setMissionPosition(Math.min(story.chapter,12));
   if(story.chapter>=13)story.completed=true;
   updateHarborGate();
@@ -1173,7 +1136,6 @@ function animate(){
     p.group.position.y=.65+Math.sin(clock.elapsedTime*2+p.group.position.x)*.12;
    }
   }
-  // Save periodically during play.
   if(Math.floor(clock.elapsedTime)%15===0&&Math.floor(clock.elapsedTime)!==animate.lastSave){
    animate.lastSave=Math.floor(clock.elapsedTime);saveGame();
   }
@@ -1184,777 +1146,1043 @@ animate.lastSave=-1;
 
 
 /* =========================================================
-   THEFT AUTO V0.9 - VOICE & REALISM UPGRADE
-   Paste immediately before the closing </script> tag.
+   CHARACTER VOICES AND CHAPTER DIALOGUE
 ========================================================= */
 
-/* ---------- CHARACTER VOICES ---------- */
+let alexVoice=null,miaVoice=null;
+let dialogueQueue=[],dialoguePlaying=false;
 
-let alexVoice = null;
-let miaVoice = null;
-let dialogueQueue = [];
-let dialoguePlaying = false;
-
-function loadCharacterVoices() {
-    if (!("speechSynthesis" in window)) return;
-
-    const voices = speechSynthesis.getVoices();
-    if (!voices.length) return;
-
-    const english = voices.filter(v =>
-        v.lang && v.lang.toLowerCase().startsWith("en")
-    );
-
-    const findVoice = (words, fallbackIndex) => {
-        const match = english.find(v =>
-            words.some(word => v.name.toLowerCase().includes(word))
-        );
-        return match || english[fallbackIndex] || english[0] || null;
-    };
-
-    alexVoice = findVoice(
-        ["david", "guy", "male", "daniel", "aaron"],
-        0
-    );
-
-    miaVoice = findVoice(
-        ["zira", "aria", "jenny", "female", "samantha"],
-        1
-    );
+function loadCharacterVoices(){
+ if(!("speechSynthesis" in window))return;
+ const voices=speechSynthesis.getVoices();
+ if(!voices.length)return;
+ const english=voices.filter(v=>v.lang&&v.lang.toLowerCase().startsWith("en"));
+ const findVoice=(words,fallbackIndex)=>{
+  const match=english.find(v=>words.some(word=>v.name.toLowerCase().includes(word)));
+  return match||english[fallbackIndex]||english[0]||null;
+ };
+ alexVoice=findVoice(["david","guy","male","daniel","aaron"],0);
+ miaVoice=findVoice(["zira","aria","jenny","female","samantha"],1);
+}
+if("speechSynthesis" in window){
+ loadCharacterVoices();
+ speechSynthesis.onvoiceschanged=loadCharacterVoices;
 }
 
-if ("speechSynthesis" in window) {
-    loadCharacterVoices();
-    speechSynthesis.onvoiceschanged = loadCharacterVoices;
+function stopCharacterDialogue(){
+ dialogueQueue=[];dialoguePlaying=false;
+ if("speechSynthesis" in window)speechSynthesis.cancel();
+}
+function playNextDialogueLine(){
+ if(!voiceOn||!dialogueQueue.length){
+  dialoguePlaying=false;return;
+ }
+ dialoguePlaying=true;
+ const line=dialogueQueue.shift();
+ const utterance=new SpeechSynthesisUtterance(line.text);
+ utterance.lang="en-US";
+ utterance.rate=line.character==="Alex"?.96:.98;
+ utterance.pitch=line.character==="Alex"?.94:1.06;
+ const selectedVoice=line.character==="Alex"?alexVoice:miaVoice;
+ if(selectedVoice)utterance.voice=selectedVoice;
+ utterance.onend=()=>playNextDialogueLine();
+ utterance.onerror=()=>playNextDialogueLine();
+ speechSynthesis.speak(utterance);
+}
+function speakDialogue(lines){
+ stopCharacterDialogue();
+ if(!voiceOn||!("speechSynthesis" in window))return;
+ dialogueQueue=lines.map(line=>({character:line.character,text:line.text}));
+ playNextDialogueLine();
 }
 
-function stopCharacterDialogue() {
-    dialogueQueue = [];
-    dialoguePlaying = false;
-
-    if ("speechSynthesis" in window) {
-        speechSynthesis.cancel();
-    }
-}
-
-function playNextDialogueLine() {
-    if (!voiceOn || !dialogueQueue.length) {
-        dialoguePlaying = false;
-        return;
-    }
-
-    dialoguePlaying = true;
-
-    const line = dialogueQueue.shift();
-    const utterance = new SpeechSynthesisUtterance(line.text);
-
-    utterance.lang = "en-US";
-    utterance.rate = line.character === "Alex" ? .96 : .98;
-    utterance.pitch = line.character === "Alex" ? .94 : 1.06;
-
-    const selectedVoice =
-        line.character === "Alex" ? alexVoice : miaVoice;
-
-    if (selectedVoice) {
-        utterance.voice = selectedVoice;
-    }
-
-    utterance.onend = () => playNextDialogueLine();
-    utterance.onerror = () => playNextDialogueLine();
-
-    speechSynthesis.speak(utterance);
-}
-
-function speakDialogue(lines) {
-    stopCharacterDialogue();
-
-    if (!voiceOn || !("speechSynthesis" in window)) return;
-
-    dialogueQueue = lines.map(line => ({
-        character: line.character,
-        text: line.text
-    }));
-
-    playNextDialogueLine();
-}
-
-/* Original speak() remains available for other game dialogue. */
-speak = function(text) {
-    speakDialogue([{character: currentCharacter, text}]);
+speak=function(text){
+ speakDialogue([{character:currentCharacter,text}]);
 };
 
-/* Original voice button gets safe queue cancellation. */
-$("voiceButton").onclick = () => {
-    voiceOn = !voiceOn;
-    $("voiceButton").textContent = "VOICE: " + (voiceOn ? "ON" : "OFF");
-
-    if (!voiceOn) stopCharacterDialogue();
+$("voiceButton").onclick=()=>{
+ voiceOn=!voiceOn;
+ $("voiceButton").textContent="VOICE: "+(voiceOn?"ON":"OFF");
+ if(!voiceOn)stopCharacterDialogue();
 };
 
-/* ---------- ORIGINAL CHARACTER DIALOGUE ---------- */
-
-const chapterDialogues = [
-    [
-        {character:"Alex",text:"Well, this is definitely not how I expected today to go."},
-        {character:"Mia",text:"You always this dramatic?"},
-        {character:"Alex",text:"Only when things get interesting."},
-        {character:"Mia",text:"Then I guess we're going to get along."}
-    ],
-    [
-        {character:"Mia",text:"So, what's the plan?"},
-        {character:"Alex",text:"First, we figure out who we can trust."},
-        {character:"Mia",text:"And after that?"},
-        {character:"Alex",text:"We take things one step at a time."}
-    ],
-    [
-        {character:"Alex",text:"This is Harbor City. It's bigger than I expected."},
-        {character:"Mia",text:"And probably full of surprises."},
-        {character:"Alex",text:"Let's keep our eyes open."},
-        {character:"Mia",text:"Agreed. We should stick together."}
-    ],
-    [
-        {character:"Mia",text:"Something about this situation doesn't feel right."},
-        {character:"Alex",text:"You think someone is hiding something?"},
-        {character:"Mia",text:"I know someone is."},
-        {character:"Alex",text:"Then we'll find out what's going on."}
-    ],
-    [
-        {character:"Alex",text:"We have a big decision to make."},
-        {character:"Mia",text:"Whatever happens, it affects both of us."},
-        {character:"Alex",text:"I know. That's why I want us to think carefully."}
-    ],
-    [
-        {character:"Mia",text:"There's no going back now."},
-        {character:"Alex",text:"Maybe that's not such a bad thing."},
-        {character:"Mia",text:"Let's just make sure we know where we're going."}
-    ],
-    [
-        {character:"Alex",text:"We've got new people causing trouble."},
-        {character:"Mia",text:"Then we need to be smarter than them."},
-        {character:"Alex",text:"I was hoping you'd say that."}
-    ],
-    [
-        {character:"Mia",text:"I thought we could trust them."},
-        {character:"Alex",text:"Sometimes people surprise you."},
-        {character:"Mia",text:"We need to decide what matters most."}
-    ],
-    [
-        {character:"Alex",text:"I finally understand what happened."},
-        {character:"Mia",text:"Then tell me everything."},
-        {character:"Alex",text:"It's a longer story than I thought."}
-    ],
-    [
-        {character:"Mia",text:"This is our biggest challenge yet."},
-        {character:"Alex",text:"We've made it this far."},
-        {character:"Mia",text:"Then let's make this plan count."}
-    ],
-    [
-        {character:"Alex",text:"Everything is falling apart."},
-        {character:"Mia",text:"Not everything. We're still here."},
-        {character:"Alex",text:"You're right. We can still fix this."}
-    ],
-    [
-        {character:"Mia",text:"This is it. Our last big decision."},
-        {character:"Alex",text:"Whatever we choose, we face it together."},
-        {character:"Mia",text:"Let's make it a choice we can live with."}
-    ],
-    [
-        {character:"Alex",text:"I can't believe how far we've come."},
-        {character:"Mia",text:"It certainly wasn't an ordinary adventure."},
-        {character:"Alex",text:"No. But I wouldn't change the journey."},
-        {character:"Mia",text:"Neither would I."}
-    ]
+const chapterDialogues=[
+ [
+  {character:"Alex",text:"Well, this is definitely not how I expected today to go."},
+  {character:"Mia",text:"You always this dramatic?"},
+  {character:"Alex",text:"Only when things get interesting."},
+  {character:"Mia",text:"Then I guess we're going to get along."}
+ ],
+ [
+  {character:"Mia",text:"So, what's the plan?"},
+  {character:"Alex",text:"First, we figure out who we can trust."},
+  {character:"Mia",text:"And after that?"},
+  {character:"Alex",text:"We take things one step at a time."}
+ ],
+ [
+  {character:"Alex",text:"This is Harbor City. It's bigger than I expected."},
+  {character:"Mia",text:"And probably full of surprises."},
+  {character:"Alex",text:"Let's keep our eyes open."},
+  {character:"Mia",text:"Agreed. We should stick together."}
+ ],
+ [
+  {character:"Mia",text:"Something about this situation doesn't feel right."},
+  {character:"Alex",text:"You think someone is hiding something?"},
+  {character:"Mia",text:"I know someone is."},
+  {character:"Alex",text:"Then we'll find out what's going on."}
+ ],
+ [
+  {character:"Alex",text:"We have a big decision to make."},
+  {character:"Mia",text:"Whatever happens, it affects both of us."},
+  {character:"Alex",text:"I know. That's why I want us to think carefully."}
+ ],
+ [
+  {character:"Mia",text:"There's no going back now."},
+  {character:"Alex",text:"Maybe that's not such a bad thing."},
+  {character:"Mia",text:"Let's just make sure we know where we're going."}
+ ],
+ [
+  {character:"Alex",text:"We've got new people causing trouble."},
+  {character:"Mia",text:"Then we need to be smarter than them."},
+  {character:"Alex",text:"I was hoping you'd say that."}
+ ],
+ [
+  {character:"Mia",text:"I thought we could trust them."},
+  {character:"Alex",text:"Sometimes people surprise you."},
+  {character:"Mia",text:"We need to decide what matters most."}
+ ],
+ [
+  {character:"Alex",text:"I finally understand what happened."},
+  {character:"Mia",text:"Then tell me everything."},
+  {character:"Alex",text:"It's a longer story than I thought."}
+ ],
+ [
+  {character:"Mia",text:"This is our biggest challenge yet."},
+  {character:"Alex",text:"We've made it this far."},
+  {character:"Mia",text:"Then let's make this plan count."}
+ ],
+ [
+  {character:"Alex",text:"Everything is falling apart."},
+  {character:"Mia",text:"Not everything. We're still here."},
+  {character:"Alex",text:"You're right. We can still fix this."}
+ ],
+ [
+  {character:"Mia",text:"This is it. Our last big decision."},
+  {character:"Alex",text:"Whatever we choose, we face it together."},
+  {character:"Mia",text:"Let's make it a choice we can live with."}
+ ],
+ [
+  {character:"Alex",text:"I can't believe how far we've come."},
+  {character:"Mia",text:"It certainly wasn't an ordinary adventure."},
+  {character:"Alex",text:"No. But I wouldn't change the journey."},
+  {character:"Mia",text:"Neither would I."}
+ ]
 ];
 
-/* Replace chapter cutscenes with alternating character dialogue. */
-startChapterCutscene = function() {
-    if (story.chapter >= 13) {
-        showEnding();
-        return;
-    }
-
-    const chapter = chapters[story.chapter];
-
-    $("cutsceneChapter").textContent =
-        "CHAPTER " + (story.chapter + 1) + " / 13";
-
-    $("cutsceneTitle").textContent = chapter[0];
-
-    $("cutsceneText").textContent =
-        chapter[1] + " Listen to Alex and Mia.";
-
-    $("cutscene").style.display = "flex";
-
-    paused = true;
-    storyLocked = true;
-
-    speakDialogue(
-        chapterDialogues[story.chapter] ||
-        [{character:"Alex",text:chapter[1]}]
-    );
+startChapterCutscene=function(){
+ if(story.chapter>=13){showEnding();return}
+ const chapter=chapters[story.chapter];
+ $("cutsceneChapter").textContent="CHAPTER "+(story.chapter+1)+" / 13";
+ $("cutsceneTitle").textContent=chapter[0];
+ $("cutsceneText").textContent=chapter[1]+" Listen to Alex and Mia.";
+ $("cutscene").style.display="flex";
+ paused=true;storyLocked=true;
+ speakDialogue(chapterDialogues[story.chapter]||[{character:"Alex",text:chapter[1]}]);
 };
 
-const originalContinueCutscene = continueCutscene;
-
-continueCutscene = function() {
-    stopCharacterDialogue();
-    originalContinueCutscene();
+const originalContinueCutscene=continueCutscene;
+continueCutscene=function(){
+ stopCharacterDialogue();
+ originalContinueCutscene();
+};
+skipCutscene=function(){
+ stopCharacterDialogue();
+ continueCutscene();
 };
 
-skipCutscene = function() {
-    stopCharacterDialogue();
-    continueCutscene();
+/* ---------- DETAILED CHARACTER MODELS ---------- */
+
+createCharacter=function(name){
+ const data=characters[name],group=new THREE.Group();
+ const bodyPivot=new THREE.Group();bodyPivot.position.y=1.15;group.add(bodyPivot);
+ const shirtMat=new THREE.MeshStandardMaterial({color:data.shirt,roughness:.8});
+ const pantsMat=new THREE.MeshStandardMaterial({color:data.pants,roughness:.9});
+ const skinMat=new THREE.MeshStandardMaterial({color:data.skin,roughness:.72});
+ const hairMat=new THREE.MeshStandardMaterial({color:data.hair,roughness:.9});
+ const shoeMat=new THREE.MeshStandardMaterial({color:0x171b20,roughness:.85});
+ const detailMat=new THREE.MeshStandardMaterial({color:name==="Alex"?0x174c70:0x762d45,roughness:.7});
+
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.72,8,16),shirtMat);
+ torso.castShadow=true;bodyPivot.add(torso);
+ const jacket=new THREE.Mesh(new THREE.BoxGeometry(.7,.65,.31),detailMat);
+ jacket.position.set(0,.03,.12);bodyPivot.add(jacket);
+ const neck=new THREE.Mesh(new THREE.CylinderGeometry(.12,.14,.23,16),skinMat);
+ neck.position.y=.61;bodyPivot.add(neck);
+
+ const headGroup=new THREE.Group();
+ headGroup.position.set(0,.93,0);bodyPivot.add(headGroup);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.29,32,24),skinMat);
+ head.scale.set(.88,1.08,.92);head.castShadow=true;headGroup.add(head);
+ const hair=new THREE.Mesh(new THREE.SphereGeometry(.3,32,20,0,Math.PI*2,0,Math.PI*.58),hairMat);
+ hair.position.y=.09;hair.scale.set(1.02,1.05,1);headGroup.add(hair);
+
+ if(name==="Mia"){
+  const backHair=new THREE.Mesh(new THREE.SphereGeometry(.27,24,20),hairMat);
+  backHair.position.set(0,-.12,-.18);backHair.scale.set(1,1.45,.75);headGroup.add(backHair);
+  for(const side of [-1,1]){
+   const lock=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.42,5,10),hairMat);
+   lock.position.set(side*.23,-.22,.02);lock.rotation.z=side*-.12;headGroup.add(lock);
+  }
+ }else{
+  const frontHair=new THREE.Mesh(new THREE.SphereGeometry(.22,20,12),hairMat);
+  frontHair.position.set(0,.19,.12);frontHair.scale.set(1,.4,.7);headGroup.add(frontHair);
+ }
+
+ const eyeWhite=new THREE.MeshStandardMaterial({color:0xf5f2eb});
+ const eyeDark=new THREE.MeshStandardMaterial({color:0x24201e});
+ for(const side of [-1,1]){
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(.045,16,12),eyeWhite);
+  eye.position.set(side*.105,.015,.245);eye.scale.set(1,.8,.55);headGroup.add(eye);
+  const pupil=new THREE.Mesh(new THREE.SphereGeometry(.021,12,10),eyeDark);
+  pupil.position.set(side*.105,.015,.27);headGroup.add(pupil);
+ }
+ const nose=new THREE.Mesh(new THREE.SphereGeometry(.045,12,10),skinMat);
+ nose.position.set(0,-.055,.275);nose.scale.set(.7,1,1);headGroup.add(nose);
+ const mouth=new THREE.Mesh(new THREE.BoxGeometry(.09,.018,.015),new THREE.MeshStandardMaterial({color:0x74443d}));
+ mouth.position.set(0,-.13,.265);headGroup.add(mouth);
+
+ const legs=[],arms=[];
+ for(const side of [-1,1]){
+  const legGroup=new THREE.Group();
+  legGroup.position.set(side*.19,-.48,0);bodyPivot.add(legGroup);
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.49,6,12),pantsMat);
+  leg.position.y=-.12;leg.castShadow=true;legGroup.add(leg);
+  const shoe=new THREE.Mesh(new THREE.BoxGeometry(.24,.15,.38),shoeMat);
+  shoe.position.set(0,-.43,.08);legGroup.add(shoe);
+  legs.push(legGroup);
+
+  const armGroup=new THREE.Group();
+  armGroup.position.set(side*.43,.27,0);bodyPivot.add(armGroup);
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.43,6,12),shirtMat);
+  arm.rotation.z=side*-.12;arm.position.y=-.2;arm.castShadow=true;armGroup.add(arm);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(.105,16,12),skinMat);
+  hand.position.y=-.48;armGroup.add(hand);
+  arms.push(armGroup);
+ }
+
+ group.position.copy(data.position);scene.add(group);
+ return {name,group,bodyPivot,legs,arms,walkPhase:0};
 };
 
-/* ---------- MORE DETAILED CHARACTER MODELS ---------- */
+/* =========================================================
+   THEFT AUTO V1.0 — OPEN-WORLD MISSION SYSTEM
+   252 additional missions + 13 story missions = 265.
+========================================================= */
 
-createCharacter = function(name) {
-    const data = characters[name];
-    const group = new THREE.Group();
+let sideMissions=[];
+let completedSideMissions=[];
+let repeatableCompletions=0;
+let activeSideMission=null;
+let missionCategoryFilter="All Missions";
 
-    const bodyPivot = new THREE.Group();
-    bodyPivot.position.y = 1.15;
-    group.add(bodyPivot);
+const missionCategories=[
+ {name:"Side Missions",count:50},
+ {name:"Alex and Mia Missions",count:30},
+ {name:"City Missions",count:40},
+ {name:"Town and Region Missions",count:35},
+ {name:"World Events",count:25},
+ {name:"Hidden Missions",count:15},
+ {name:"Choice Missions",count:20},
+ {name:"Repeatable Activities",count:37}
+];
 
-    const shirtMat = new THREE.MeshStandardMaterial({
-        color:data.shirt,
-        roughness:.8
-    });
+const missionNames=[
+ "A New Opportunity","The Missing Package","A Friendly Favor",
+ "The Neighborhood Project","A Strange Discovery","The Lost Journal",
+ "A Long Journey","The Helpful Neighbor","The City Challenge",
+ "The Unexpected Visitor","The Old Photograph","The Forgotten Place",
+ "A Special Delivery","The Community Event","The Mystery Note",
+ "The Scenic Route","The Local Competition","The New Contact",
+ "The Waterfront Project","The Park Cleanup","The Big Search",
+ "The Final Clue","The Roadside Request","The Weekend Challenge",
+ "The Secret Location","The Lost Tourist","The Harbor Festival",
+ "The Missing Pet","The Delivery Deadline","The Old Friend",
+ "The Photography Contest","The City Tour","The Broken Sign",
+ "The Neighborhood Race","The Lost Backpack","The New Restaurant",
+ "The Community Center","The Lighthouse Visit","The Hidden Garden",
+ "The Beach Cleanup","The Museum Mystery","The Local Artist",
+ "The School Project","The Market Day","The Music Festival",
+ "The Forgotten Map","The Scenic Challenge","The Helpful Stranger",
+ "The Harbor Lights","The Last Delivery"
+];
 
-    const pantsMat = new THREE.MeshStandardMaterial({
-        color:data.pants,
-        roughness:.9
-    });
+const missionDescriptions=[
+ "Find the marked location and investigate.",
+ "Visit the destination and help someone who needs assistance.",
+ "Explore the area and discover what happened.",
+ "Reach the meeting point and complete the task.",
+ "Find the missing object and return to the destination.",
+ "Visit the location and photograph the surroundings.",
+ "Meet the local contact and hear their request.",
+ "Explore the neighborhood and find the marked destination.",
+ "Complete a timed journey between two city locations.",
+ "Help organize a local event and visit its meeting point.",
+ "Find the clues hidden around the marked district.",
+ "Visit the waterfront and complete a special assignment.",
+ "Explore the city and discover a new place.",
+ "Meet a contact and help them finish a community project.",
+ "Travel to the destination and collect the requested item."
+];
 
-    const skinMat = new THREE.MeshStandardMaterial({
-        color:data.skin,
-        roughness:.72
-    });
+const missionAreas=[
+ {name:"Original City",x:0,z:0},
+ {name:"Harbor City",x:2600,z:0},
+ {name:"West District",x:-600,z:300},
+ {name:"East District",x:600,z:-300},
+ {name:"Waterfront",x:3000,z:600},
+ {name:"Downtown",x:250,z:250},
+ {name:"Countryside",x:-750,z:-700},
+ {name:"Coastal Road",x:850,z:700},
+ {name:"Harbor Suburbs",x:2200,z:-750},
+ {name:"Northern District",x:2600,z:850}
+];
 
-    const hairMat = new THREE.MeshStandardMaterial({
-        color:data.hair,
-        roughness:.9
-    });
+function generateSideMissions(){
+ sideMissions=[];
+ let id=0;
 
-    const shoeMat = new THREE.MeshStandardMaterial({
-        color:0x171b20,
-        roughness:.85
-    });
+ for(const category of missionCategories){
+  for(let i=0;i<category.count;i++){
+   const area=missionAreas[(id*3+i)%missionAreas.length];
+   const title=missionNames[(id*7+i)%missionNames.length];
+   const description=missionDescriptions[(id*3+i)%missionDescriptions.length];
 
-    const detailMat = new THREE.MeshStandardMaterial({
-        color:name==="Alex"?0x174c70:0x762d45,
-        roughness:.7
-    });
+   const angle=id*2.399;
+   const radius=35+(id%9)*16;
 
-    const torso = new THREE.Mesh(
-        new THREE.CapsuleGeometry(.38,.72,8,16),
-        shirtMat
-    );
-    torso.castShadow = true;
-    bodyPivot.add(torso);
+   const x=THREE.MathUtils.clamp(
+    area.x+Math.cos(angle)*radius,
+    WORLD_X_MIN+25,
+    WORLD_X_MAX-25
+   );
 
-    const jacket = new THREE.Mesh(
-        new THREE.BoxGeometry(.7,.65,.31),
-        detailMat
-    );
-    jacket.position.set(0,.03,.12);
-    bodyPivot.add(jacket);
+   const z=THREE.MathUtils.clamp(
+    area.z+Math.sin(angle)*radius,
+    -WORLD_Z_LIMIT+25,
+    WORLD_Z_LIMIT-25
+   );
 
-    const neck = new THREE.Mesh(
-        new THREE.CylinderGeometry(.12,.14,.23,16),
-        skinMat
-    );
-    neck.position.y = .61;
-    bodyPivot.add(neck);
+   let requiredCharacter="Either";
+   if(category.name==="Alex and Mia Missions"){
+    requiredCharacter=i%2===0?"Alex":"Mia";
+   }
 
-    const headGroup = new THREE.Group();
-    headGroup.position.set(0,.93,0);
-    bodyPivot.add(headGroup);
+   let unlockAfter=0;
+   if(category.name==="Hidden Missions")unlockAfter=5;
+   if(category.name==="Choice Missions")unlockAfter=1;
 
-    const head = new THREE.Mesh(
-        new THREE.SphereGeometry(.29,32,24),
-        skinMat
-    );
-    head.scale.set(.88,1.08,.92);
-    head.castShadow = true;
-    headGroup.add(head);
+   sideMissions.push({
+    id,
+    title:title+" #"+(id+1),
+    category:category.name,
+    area:area.name,
+    description,
+    x,z,
+    reward:250+(id%10)*100,
+    requiredCharacter,
+    unlockAfter,
+    repeatable:category.name==="Repeatable Activities"
+   });
 
-    const hair = new THREE.Mesh(
-        new THREE.SphereGeometry(.3,32,20,0,Math.PI*2,0,Math.PI*.58),
-        hairMat
-    );
-    hair.position.y = .09;
-    hair.scale.set(1.02,1.05,1);
-    headGroup.add(hair);
+   id++;
+  }
+ }
+}
 
-    if (name === "Mia") {
-        const backHair = new THREE.Mesh(
-            new THREE.SphereGeometry(.27,24,20),
-            hairMat
-        );
-        backHair.position.set(0,-.12,-.18);
-        backHair.scale.set(1,1.45,.75);
-        headGroup.add(backHair);
+generateSideMissions();
 
-        for (const side of [-1,1]) {
-            const lock = new THREE.Mesh(
-                new THREE.CapsuleGeometry(.085,.42,5,10),
-                hairMat
-            );
-            lock.position.set(side*.23,-.22,.02);
-            lock.rotation.z=side*-.12;
-            headGroup.add(lock);
-        }
-    } else {
-        const frontHair = new THREE.Mesh(
-            new THREE.SphereGeometry(.22,20,12),
-            hairMat
-        );
-        frontHair.position.set(0,.19,.12);
-        frontHair.scale.set(1,.4,.7);
-        headGroup.add(frontHair);
-    }
+function isSideMissionUnlocked(mission){
+ if(mission.repeatable)return true;
+ if(completedSideMissions.includes(mission.id))return false;
 
-    const eyeWhite = new THREE.MeshStandardMaterial({color:0xf5f2eb});
-    const eyeDark = new THREE.MeshStandardMaterial({color:0x24201e});
-    const eyes = [];
+ if(mission.category==="Hidden Missions"){
+  return completedSideMissions.length>=mission.unlockAfter;
+ }
 
-    for (const side of [-1,1]) {
-        const eye = new THREE.Mesh(
-            new THREE.SphereGeometry(.045,16,12),
-            eyeWhite
-        );
-        eye.position.set(side*.105,.015,.245);
-        eye.scale.set(1,.8,.55);
-        headGroup.add(eye);
+ if(mission.category==="Choice Missions"){
+  return story.choices.length>=mission.unlockAfter;
+ }
 
-        const pupil = new THREE.Mesh(
-            new THREE.SphereGeometry(.021,12,10),
-            eyeDark
-        );
-        pupil.position.set(side*.105,.015,.27);
-        headGroup.add(pupil);
+ return true;
+}
 
-        eyes.push(eye);
-    }
+function isSideMissionCompleted(mission){
+ return completedSideMissions.includes(mission.id);
+}
 
-    const nose = new THREE.Mesh(
-        new THREE.SphereGeometry(.045,12,10),
-        skinMat
-    );
-    nose.position.set(0,-.055,.275);
-    nose.scale.set(.7,1,1);
-    headGroup.add(nose);
+/* ---------- MISSION BOARD DESIGN ---------- */
 
-    const mouth = new THREE.Mesh(
-        new THREE.BoxGeometry(.09,.018,.015),
-        new THREE.MeshStandardMaterial({color:0x74443d})
-    );
-    mouth.position.set(0,-.13,.265);
-    headGroup.add(mouth);
+const missionStyle=document.createElement("style");
+missionStyle.textContent=`
+#missionBoard{
+ position:fixed;inset:0;z-index:80;
+ display:none;align-items:center;justify-content:center;
+ background:#06131eee;pointer-events:auto;
+}
+#missionBoard .boardPanel{
+ width:min(920px,96%);max-height:92vh;overflow:auto;
+ background:#101c2a;border:2px solid #35d8d0;
+ border-radius:18px;padding:20px;
+}
+#missionBoard h2{color:#4ce8dc;margin-top:0}
+#missionBoardList{
+ display:grid;grid-template-columns:1fr 1fr;
+ gap:9px;margin-top:15px;
+}
+.boardMission{
+ background:#172b3a;border:1px solid #41616b;
+ padding:12px;border-radius:10px;text-align:left;
+}
+.boardMission p{font-size:12px;color:#b8cbd5;line-height:1.45}
+.boardMission button{width:100%;margin-top:8px}
+.boardCategory{color:#79e8df;font-size:11px;margin-top:5px}
+.boardReward{color:#f3d77b;font-size:12px}
+.boardLocked{opacity:.55;border-color:#66717a}
+#missionBoardStats{color:#9cebe2;margin:8px 0}
+#missionBoardControls{
+ display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;
+}
+#missionBoardControls select{
+ background:#172b3a;color:white;border:1px solid #35d8d0;
+ border-radius:8px;padding:10px;max-width:100%;
+}
+#missionBoardControls input{
+ flex:1;min-width:130px;background:#172b3a;color:white;
+ border:1px solid #35d8d0;border-radius:8px;padding:10px;
+}
+#missionBoardNotice{color:#f2d58b;font-size:12px}
+@media(max-width:600px){
+ #missionBoardList{grid-template-columns:1fr}
+ #missionBoard .boardPanel{padding:12px}
+}
+`;
+document.head.appendChild(missionStyle);
 
-    const legs = [];
-    const arms = [];
+const missionBoard=document.createElement("div");
+missionBoard.id="missionBoard";
+missionBoard.innerHTML=`
+ <div class="boardPanel">
+  <h2>🌎 OPEN-WORLD MISSION BOARD</h2>
+  <p class="small">Choose missions in either city. You can travel anywhere and return to unfinished missions.</p>
+  <p id="missionBoardStats"></p>
+  <div id="missionBoardControls">
+   <select id="missionCategory">
+    <option>All Missions</option>
+    <option>Side Missions</option>
+    <option>Alex and Mia Missions</option>
+    <option>City Missions</option>
+    <option>Town and Region Missions</option>
+    <option>World Events</option>
+    <option>Hidden Missions</option>
+    <option>Choice Missions</option>
+    <option>Repeatable Activities</option>
+   </select>
+   <input id="missionSearch" placeholder="Search missions...">
+  </div>
+  <p id="missionBoardNotice"></p>
+  <div id="missionBoardList"></div>
+  <br>
+  <button id="closeMissionBoard">CLOSE BOARD</button>
+ </div>
+`;
+document.body.appendChild(missionBoard);
 
-    for (const side of [-1,1]) {
-        const legGroup = new THREE.Group();
-        legGroup.position.set(side*.19,-.48,0);
-        bodyPivot.add(legGroup);
+const missionBoardButton=document.createElement("button");
+missionBoardButton.textContent="📋 MISSIONS";
+missionBoardButton.style.cssText=
+ "position:fixed;right:14px;top:60px;z-index:35;pointer-events:auto";
+document.body.appendChild(missionBoardButton);
 
-        const leg = new THREE.Mesh(
-            new THREE.CapsuleGeometry(.14,.49,6,12),
-            pantsMat
-        );
-        leg.position.y=-.12;
-        leg.castShadow=true;
-        legGroup.add(leg);
+missionBoardButton.onclick=openMissionBoard;
+$("closeMissionBoard").onclick=closeMissionBoard;
 
-        const shoe = new THREE.Mesh(
-            new THREE.BoxGeometry(.24,.15,.38),
-            shoeMat
-        );
-        shoe.position.set(0,-.43,.08);
-        legGroup.add(shoe);
+$("missionCategory").onchange=e=>{
+ missionCategoryFilter=e.target.value;
+ renderMissionBoard();
+};
+$("missionSearch").oninput=renderMissionBoard;
 
-        legs.push(legGroup);
+function openMissionBoard(){
+ if(!started||storyLocked||driving)return;
+ if($("inventory").style.display==="flex")return;
 
-        const armGroup = new THREE.Group();
-        armGroup.position.set(side*.43,.27,0);
-        bodyPivot.add(armGroup);
+ paused=true;
+ if(document.pointerLockElement)document.exitPointerLock();
 
-        const arm = new THREE.Mesh(
-            new THREE.CapsuleGeometry(.105,.43,6,12),
-            shirtMat
-        );
-        arm.rotation.z=side*-.12;
-        arm.position.y=-.2;
-        arm.castShadow=true;
-        armGroup.add(arm);
+ missionBoard.style.display="flex";
+ renderMissionBoard();
+}
 
-        const hand = new THREE.Mesh(
-            new THREE.SphereGeometry(.105,16,12),
-            skinMat
-        );
-        hand.position.y=-.48;
-        armGroup.add(hand);
+function closeMissionBoard(){
+ missionBoard.style.display="none";
 
-        arms.push(armGroup);
-    }
+ if(started&&!storyLocked&&
+  $("inventory").style.display!=="flex"&&
+  $("pauseScreen").style.display!=="flex"){
+  paused=false;
+  clock.getDelta();
+  lockMouse();
+ }
+}
 
-    group.position.copy(data.position);
-    scene.add(group);
+function renderMissionBoard(){
+ const list=$("missionBoardList");
+ if(!list)return;
 
-    return {
-        name,
-        group,
-        bodyPivot,
-        legs,
-        arms,
-        walkPhase:0
-    };
+ list.innerHTML="";
+
+ const unlocked=sideMissions.filter(isSideMissionUnlocked);
+ const completedCount=completedSideMissions.length+repeatableCompletions;
+
+ $("missionBoardStats").textContent=
+  "TOTAL: 265 MISSIONS  |  STORY: "+missions+"/13  |  EXTRA COMPLETED: "+
+  completedCount+"/252  |  AVAILABLE: "+unlocked.length;
+
+ const search=$("missionSearch").value.toLowerCase();
+
+ $("missionBoardNotice").textContent=
+  "Both cities are open. You can select missions from either city at any time.";
+
+ // Main story mission card.
+ const storyCard=document.createElement("div");
+ storyCard.className="boardMission";
+
+ const storyTitle=document.createElement("b");
+ storyTitle.textContent="📖 MAIN STORY";
+
+ const storyDescription=document.createElement("p");
+ storyDescription.textContent=
+  story.chapter>=13
+   ?"The main story is complete. Explore the open world and play extra missions."
+   :"Current chapter: "+(story.chapter+1)+" / 13 — "+chapters[story.chapter][0];
+
+ const storyButton=document.createElement("button");
+ storyButton.textContent=story.chapter>=13?"STORY COMPLETE":"SELECT STORY MISSION";
+ storyButton.disabled=story.chapter>=13;
+
+ storyButton.onclick=()=>{
+  activeSideMission=null;
+  setMissionPosition(Math.min(story.chapter,12));
+  updateMissionDisplay();
+  closeMissionBoard();
+  showMessage("Main story mission selected.");
+ };
+
+ storyCard.append(storyTitle,storyDescription,storyButton);
+ list.appendChild(storyCard);
+
+ let shown=0;
+
+ for(const mission of sideMissions){
+  const unlockedMission=isSideMissionUnlocked(mission);
+  const completed=isSideMissionCompleted(mission);
+
+  if(missionCategoryFilter!=="All Missions"&&
+     mission.category!==missionCategoryFilter)continue;
+
+  if(search&&!mission.title.toLowerCase().includes(search)&&
+     !mission.area.toLowerCase().includes(search)&&
+     !mission.description.toLowerCase().includes(search))continue;
+
+  // Completed non-repeatable missions are not shown again.
+  if(completed&&!mission.repeatable)continue;
+
+  const card=document.createElement("div");
+  card.className="boardMission"+(!unlockedMission?" boardLocked":"");
+
+  const title=document.createElement("b");
+  title.textContent=mission.title;
+
+  const category=document.createElement("div");
+  category.className="boardCategory";
+  category.textContent=mission.category;
+
+  const description=document.createElement("p");
+  description.textContent=mission.description;
+
+  const area=document.createElement("p");
+  area.textContent="Location: "+mission.area;
+
+  const character=document.createElement("p");
+  character.textContent="Character: "+mission.requiredCharacter;
+
+  const reward=document.createElement("div");
+  reward.className="boardReward";
+  reward.textContent="Reward: $"+mission.reward;
+
+  const button=document.createElement("button");
+
+  if(!unlockedMission){
+   button.textContent=mission.category==="Hidden Missions"
+    ?"LOCKED — COMPLETE 5 EXTRA MISSIONS"
+    :"LOCKED — MAKE A STORY CHOICE";
+   button.disabled=true;
+  }else{
+   button.textContent=mission.repeatable&&completed
+    ?"PLAY AGAIN":"START MISSION";
+
+   button.onclick=()=>selectSideMission(mission.id);
+  }
+
+  card.append(title,category,description,area,character,reward,button);
+  list.appendChild(card);
+  shown++;
+ }
+
+ if(shown===0){
+  const empty=document.createElement("p");
+  empty.textContent="No missions match that search or category.";
+  list.appendChild(empty);
+ }
+}
+
+/* ---------- MISSION SELECTION ---------- */
+
+function updateMissionDisplay(){
+ const heading=$("mission").querySelector("b");
+
+ if(activeSideMission){
+  heading.textContent="OPEN-WORLD MISSION";
+  $("missionText").textContent=
+   activeSideMission.title+" — "+activeSideMission.area;
+  $("missionCount").textContent=
+   "Total completed: "+(missions+completedSideMissions.length+repeatableCompletions)+" / 265+";
+ }else{
+  heading.textContent="STORY MISSION";
+  updateStoryUI();
+ }
+}
+
+function selectSideMission(id){
+ const mission=sideMissions.find(m=>m.id===id);
+ if(!mission||!isSideMissionUnlocked(mission))return;
+
+ // Switch to the character required for this mission.
+ if(mission.requiredCharacter!=="Either"&&
+    mission.requiredCharacter!==currentCharacter){
+  if(driving){
+   showMessage("Exit the vehicle before switching characters.");
+   return;
+  }
+  characters[currentCharacter].position.copy(player.group.position);
+  currentCharacter=mission.requiredCharacter;
+  player=characterGroups[currentCharacter];
+  player.group.position.copy(characters[currentCharacter].position);
+  updateCharacterVisibility();
+ }
+
+ activeSideMission=mission;
+ missionPosition.set(mission.x,0,mission.z);
+
+ if(missionMarker){
+  missionMarker.position.set(mission.x,.5,mission.z);
+  missionMarker.visible=true;
+ }
+
+ updateMissionDisplay();
+ closeMissionBoard();
+ showMessage("New mission: "+mission.title);
+ playSound("success");
+ saveGame();
+}
+
+/* ---------- SIDE MISSION COMPLETION ---------- */
+
+function completeSideMission(){
+ if(!activeSideMission)return;
+
+ const completed=activeSideMission;
+ const wasRepeatable=completed.repeatable;
+
+ if(!wasRepeatable&&completedSideMissions.includes(completed.id)){
+  activeSideMission=null;
+  return;
+ }
+
+ if(wasRepeatable){
+  repeatableCompletions++;
+ }else{
+  completedSideMissions.push(completed.id);
+ }
+
+ money+=completed.reward;
+ $("money").textContent="$"+money.toLocaleString();
+
+ activeSideMission=null;
+
+ setMissionPosition(Math.min(story.chapter,12));
+ missionMarker.visible=true;
+
+ updateMissionDisplay();
+ playSound("success");
+
+ showMessage(
+  "MISSION COMPLETE! +$"+completed.reward.toLocaleString()
+ );
+
+ saveGame();
+}
+
+/* ---------- SIDE MISSION MARKER LOGIC ---------- */
+
+const originalUpdateMissionForOpenWorld=updateMission;
+
+updateMission=function(dt){
+ if(!activeSideMission){
+  originalUpdateMissionForOpenWorld(dt);
+  return;
+ }
+
+ if(!missionMarker||storyLocked||paused)return;
+
+ missionMarker.visible=true;
+ missionMarker.rotation.y+=dt;
+ missionMarker.position.y=.5+Math.sin(clock.elapsedTime*2)*.2;
+
+ const position=driving?activeCar.group.position:player.group.position;
+
+ if(position.distanceTo(missionPosition)<7){
+  completeSideMission();
+ }
 };
 
-/* ---------- DETAILED BUILDING FACADES ---------- */
+const originalCompleteMissionForOpenWorld=completeMission;
 
-createBuilding = function(x,z,suburban=false,harbor=false) {
-    const width = (suburban?18:14)+Math.random()*10;
-    const depth = (suburban?18:14)+Math.random()*10;
-
-    let height = suburban ? 8+Math.random()*14 : 18+Math.random()*55;
-    if (harbor && !suburban) height=35+Math.random()*100;
-
-    const material =
-        mats.building[Math.floor(Math.random()*mats.building.length)];
-
-    box(x,height/2+.35,z,width,height,depth,material);
-
-    const roofMat = new THREE.MeshStandardMaterial({
-        color:0x555f66,
-        roughness:.85
-    });
-
-    box(x,height+.45,z,width+.7,.35,depth+.7,roofMat);
-
-    const floors = Math.min(15,Math.floor(height/3.5));
-
-    const frameMat = new THREE.MeshStandardMaterial({
-        color:0x46555d,
-        metalness:.45,
-        roughness:.45
-    });
-
-    for (let floor=1;floor<floors;floor++) {
-        for (let col=-1;col<=1;col++) {
-            const wx=x+col*3.2;
-            const wy=floor*3.5;
-
-            box(wx,wy,z-depth/2-.055,2,2.25,.09,mats.window);
-            box(wx,wy,z+depth/2+.055,2,2.25,.09,mats.window);
-
-            box(wx,wy-1.17,z-depth/2-.1,2.1,.08,.1,frameMat);
-            box(wx,wy-1.17,z+depth/2+.1,2.1,.08,.1,frameMat);
-
-            box(wx-1.05,wy,z-depth/2-.1,.08,2.35,.1,frameMat);
-            box(wx+1.05,wy,z-depth/2-.1,.08,2.35,.1,frameMat);
-        }
-    }
-
-    if (!suburban) {
-        for (const side of [-1,1]) {
-            const balcony = new THREE.MeshStandardMaterial({
-                color:0x697a82,
-                metalness:.5,
-                roughness:.4
-            });
-
-            box(
-                x,
-                Math.min(height-2,8),
-                z+side*(depth/2+1),
-                width*.55,
-                .15,
-                1.7,
-                balcony
-            );
-
-            box(
-                x,
-                Math.min(height-1,9),
-                z+side*(depth/2+1.7),
-                width*.55,
-                .8,
-                .08,
-                balcony
-            );
-        }
-    }
-
-    box(x,height/2,z-depth/2-.08,width*.18,height*.2,.1,frameMat);
+completeMission=function(){
+ if(activeSideMission){
+  completeSideMission();
+  return;
+ }
+ originalCompleteMissionForOpenWorld();
 };
 
-/* ---------- MORE DETAILED VEHICLES ---------- */
+/* ---------- MISSION BOARD KEYBOARD ---------- */
 
-createCar = function(x,z,color) {
-    const group = new THREE.Group();
+addEventListener("keydown",e=>{
+ if(e.code!=="KeyM"||e.repeat)return;
 
-    const bodyMat = new THREE.MeshPhysicalMaterial({
-        color,
-        metalness:.72,
-        roughness:.2,
-        clearcoat:1,
-        clearcoatRoughness:.12
-    });
+ if(!started||storyLocked)return;
 
-    const darkMat = new THREE.MeshStandardMaterial({
-        color:0x111820,
-        roughness:.3
-    });
+ e.preventDefault();
 
-    const lightMat = new THREE.MeshStandardMaterial({
-        color:0xfff3c5,
-        emissive:0xffd77a,
-        emissiveIntensity:1.2
-    });
+ if(missionBoard.style.display==="flex"){
+  closeMissionBoard();
+ }else{
+  openMissionBoard();
+ }
+});
 
-    const redLightMat = new THREE.MeshStandardMaterial({
-        color:0xff273d,
-        emissive:0xff0018,
-        emissiveIntensity:.8
-    });
+/* ---------- SAVE EXTRA MISSION PROGRESS ---------- */
 
-    box(0,.78,0,2.35,.62,4.5,bodyMat,group);
-    box(0,1.08,1.55,2.28,.28,1.15,bodyMat,group);
-    box(0,1.08,-1.55,2.28,.28,1.15,bodyMat,group);
+const originalSaveGameForMissions=saveGame;
 
-    box(0,1.48,-.25,1.85,.82,2.35,darkMat,group);
+saveGame=function(){
+ originalSaveGameForMissions();
 
-    box(0,1.49,.82,1.72,.65,.08,mats.glass,group);
-    box(0,1.49,-1.43,1.72,.65,.08,mats.glass,group);
+ try{
+  const raw=localStorage.getItem(SAVE_KEY);
+  if(!raw)return;
 
-    for (const side of [-1,1]) {
-        box(side*.91,1.5,-.25,.08,.68,1.95,bodyMat,group);
-        box(side*.93,.65,0,.06,.3,3.4,bodyMat,group);
+  const data=JSON.parse(raw);
 
-        const headlight=box(
-            side*.79,.91,2.24,.42,.22,.07,lightMat,group
-        );
-        headlight.castShadow=false;
+  data.completedSideMissions=completedSideMissions;
+  data.repeatableCompletions=repeatableCompletions;
+  data.activeSideMissionId=activeSideMission?activeSideMission.id:null;
 
-        box(
-            side*.79,.91,-2.24,.42,.22,.07,redLightMat,group
-        );
-
-        const mirror=box(
-            side*1.16,1.35,.55,.2,.16,.3,bodyMat,group
-        );
-        mirror.rotation.y=side*.15;
-    }
-
-    box(0,.53,2.28,2.3,.2,.15,darkMat,group);
-    box(0,.53,-2.28,2.3,.2,.15,darkMat,group);
-
-    const wheels=[];
-
-    for (const sx of [-1,1]) {
-        for (const sz of [-1,1]) {
-            const wheelGroup=new THREE.Group();
-
-            const tire=new THREE.Mesh(
-                new THREE.CylinderGeometry(.43,.43,.3,32),
-                new THREE.MeshStandardMaterial({
-                    color:0x101114,
-                    roughness:.95
-                })
-            );
-
-            tire.rotation.z=Math.PI/2;
-            wheelGroup.add(tire);
-
-            const hub=new THREE.Mesh(
-                new THREE.CylinderGeometry(.22,.22,.315,24),
-                new THREE.MeshStandardMaterial({
-                    color:0xabb7bd,
-                    metalness:.85,
-                    roughness:.25
-                })
-            );
-
-            hub.rotation.z=Math.PI/2;
-            wheelGroup.add(hub);
-
-            wheelGroup.position.set(sx*1.18,.43,sz*1.4);
-            group.add(wheelGroup);
-            wheels.push(wheelGroup);
-        }
-    }
-
-    group.position.set(x,0,z);
-    scene.add(group);
-
-    cars.push({
-        group,
-        wheels,
-        velocity:0,
-        rotation:0
-    });
+  localStorage.setItem(SAVE_KEY,JSON.stringify(data));
+ }catch(e){
+  console.warn("Extra mission save failed.",e);
+ }
 };
 
-/* ---------- REALISM LIGHTING & ATMOSPHERE ---------- */
+const originalLoadGameForMissions=loadGame;
 
-const originalInit = init;
+loadGame=function(){
+ originalLoadGameForMissions();
 
-init = function() {
-    originalInit();
+ try{
+  const raw=localStorage.getItem(SAVE_KEY);
+  if(!raw)return;
 
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMappingExposure = 1.15;
+  const data=JSON.parse(raw);
 
-    const fillLight = new THREE.DirectionalLight(0xc6e7ff,.65);
-    fillLight.position.set(120,70,-100);
-    scene.add(fillLight);
+  completedSideMissions=
+   Array.isArray(data.completedSideMissions)
+    ?data.completedSideMissions:[ ];
 
-    const warmLight = new THREE.PointLight(0xffc98a,.8,700);
-    warmLight.position.set(-250,45,250);
-    scene.add(warmLight);
+  repeatableCompletions=
+   Number.isFinite(data.repeatableCompletions)
+    ?data.repeatableCompletions:0;
 
-    const atmosphere = new THREE.Mesh(
-        new THREE.SphereGeometry(4300,32,20),
-        new THREE.MeshBasicMaterial({
-            color:0xa9d1e5,
-            side:THREE.BackSide,
-            transparent:true,
-            opacity:.12
-        })
-    );
+  for(const mission of sideMissions){
+   if(completedSideMissions.includes(mission.id)){
+    // Completion is tracked in the saved ID list.
+   }
+  }
 
-    scene.add(atmosphere);
+  const activeId=data.activeSideMissionId;
 
-    /* Small distant atmospheric lights. */
-    for (let i=0;i<35;i++) {
-        const light = new THREE.PointLight(0xffdca3,.35,55);
-        light.position.set(
-            1900+Math.random()*1300,
-            8+Math.random()*35,
-            -900+Math.random()*1800
-        );
-        scene.add(light);
+  if(activeId!==null&&activeId!==undefined){
+   const savedMission=sideMissions.find(m=>m.id===activeId);
+
+   if(savedMission&&isSideMissionUnlocked(savedMission)){
+    activeSideMission=savedMission;
+    missionPosition.set(savedMission.x,0,savedMission.z);
+    if(missionMarker){
+     missionMarker.position.set(savedMission.x,.5,savedMission.z);
+     missionMarker.visible=true;
     }
+   }
+  }
+
+  updateMissionDisplay();
+ }catch(e){
+  console.warn("Extra mission progress could not be loaded.",e);
+ }
+};
+
+/* Update the board's counts whenever the player returns to it. */
+const originalShowMessage=showMessage;
+showMessage=function(text){
+ originalShowMessage(text);
+};
+
+/* =========================================================
+   V1.0 — CHROMEBOOK PERFORMANCE AND VISUAL UPGRADES
+========================================================= */
+
+/* ---------- LIGHTER BUILDINGS FOR BETTER PERFORMANCE ---------- */
+
+createBuilding=function(x,z,suburban=false,harbor=false){
+ const width=(suburban?18:14)+Math.random()*10;
+ const depth=(suburban?18:14)+Math.random()*10;
+
+ let height=suburban?8+Math.random()*14:18+Math.random()*55;
+ if(harbor&&!suburban)height=35+Math.random()*65;
+
+ const material=mats.building[
+  Math.floor(Math.random()*mats.building.length)
+ ];
+
+ box(x,height/2+.35,z,width,height,depth,material);
+
+ box(x,height+.45,z,width+.5,.3,depth+.5,mats.metal);
+
+ // Reduced window count to improve Chromebook performance.
+ for(const side of [-1,1]){
+  for(let floor=1;floor<=3;floor++){
+   const y=Math.min(floor*4,height-2);
+
+   box(
+    x-width*.22,y,z+side*(depth/2+.05),
+    2,2,.08,mats.window
+   );
+
+   box(
+    x+width*.22,y,z+side*(depth/2+.05),
+    2,2,.08,mats.window
+   );
+  }
+ }
+
+ box(x,1.5,z+depth/2+.06,2,3,.12,mats.metal);
+};
+
+/* ---------- IMPROVED VEHICLE MODELS ---------- */
+
+createCar=function(x,z,color){
+ const group=new THREE.Group();
+
+ const bodyMat=new THREE.MeshPhysicalMaterial({
+  color,metalness:.72,roughness:.2,clearcoat:1,
+  clearcoatRoughness:.12
+ });
+
+ const darkMat=new THREE.MeshStandardMaterial({
+  color:0x111820,roughness:.3
+ });
+
+ const lightMat=new THREE.MeshStandardMaterial({
+  color:0xfff3c5,emissive:0xffd77a,emissiveIntensity:1.2
+ });
+
+ const redLightMat=new THREE.MeshStandardMaterial({
+  color:0xff273d,emissive:0xff0018,emissiveIntensity:.8
+ });
+
+ box(0,.78,0,2.35,.62,4.5,bodyMat,group);
+ box(0,1.08,1.55,2.28,.28,1.15,bodyMat,group);
+ box(0,1.08,-1.55,2.28,.28,1.15,bodyMat,group);
+ box(0,1.48,-.25,1.85,.82,2.35,darkMat,group);
+ box(0,1.49,.82,1.72,.65,.08,mats.glass,group);
+ box(0,1.49,-1.43,1.72,.65,.08,mats.glass,group);
+
+ for(const side of [-1,1]){
+  box(side*.91,1.5,-.25,.08,.68,1.95,bodyMat,group);
+  box(side*.93,.65,0,.06,.3,3.4,bodyMat,group);
+
+  box(side*.79,.91,2.24,.42,.22,.07,lightMat,group);
+  box(side*.79,.91,-2.24,.42,.22,.07,redLightMat,group);
+
+  const mirror=box(side*1.16,1.35,.55,.2,.16,.3,bodyMat,group);
+  mirror.rotation.y=side*.15;
+ }
+
+ box(0,.53,2.28,2.3,.2,.15,darkMat,group);
+ box(0,.53,-2.28,2.3,.2,.15,darkMat,group);
+
+ const wheels=[];
+
+ for(const sx of [-1,1]){
+  for(const sz of [-1,1]){
+   const wheelGroup=new THREE.Group();
+
+   const tire=new THREE.Mesh(
+    new THREE.CylinderGeometry(.43,.43,.3,24),
+    new THREE.MeshStandardMaterial({color:0x101114,roughness:.95})
+   );
+
+   tire.rotation.z=Math.PI/2;
+   wheelGroup.add(tire);
+
+   const hub=new THREE.Mesh(
+    new THREE.CylinderGeometry(.22,.22,.315,20),
+    new THREE.MeshStandardMaterial({
+     color:0xabb7bd,metalness:.85,roughness:.25
+    })
+   );
+
+   hub.rotation.z=Math.PI/2;
+   wheelGroup.add(hub);
+
+   wheelGroup.position.set(sx*1.18,.43,sz*1.4);
+   group.add(wheelGroup);
+   wheels.push(wheelGroup);
+  }
+ }
+
+ group.position.set(x,0,z);
+ scene.add(group);
+
+ cars.push({
+  group,
+  wheels,
+  velocity:0,
+  rotation:0
+ });
+};
+
+/* ---------- ADDITIONAL LIGHTING AND ATMOSPHERE ---------- */
+
+const originalInit=init;
+
+init=function(){
+ originalInit();
+
+ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ renderer.toneMappingExposure=1.15;
+
+ const fillLight=new THREE.DirectionalLight(0xc6e7ff,.65);
+ fillLight.position.set(120,70,-100);
+ scene.add(fillLight);
+
+ const warmLight=new THREE.PointLight(0xffc98a,.8,700);
+ warmLight.position.set(-250,45,250);
+ scene.add(warmLight);
+
+ const atmosphere=new THREE.Mesh(
+  new THREE.SphereGeometry(4300,24,16),
+  new THREE.MeshBasicMaterial({
+   color:0xa9d1e5,
+   side:THREE.BackSide,
+   transparent:true,
+   opacity:.12
+  })
+ );
+
+ scene.add(atmosphere);
+
+ for(let i=0;i<20;i++){
+  const light=new THREE.PointLight(0xffdca3,.25,55);
+  light.position.set(
+   1900+Math.random()*1300,
+   8+Math.random()*35,
+   -900+Math.random()*1800
+  );
+  scene.add(light);
+ }
 };
 
 /* ---------- SMOOTHER CHARACTER MOVEMENT ---------- */
 
-const originalUpdatePlayer = updatePlayer;
+const originalUpdatePlayer=updatePlayer;
 
-updatePlayer = function(dt) {
-    originalUpdatePlayer(dt);
+updatePlayer=function(dt){
+ originalUpdatePlayer(dt);
 
-    if (!player || driving || paused || storyLocked) return;
+ if(!player||driving||paused||storyLocked)return;
 
-    const moving =
-        keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD;
+ const moving=
+  keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD;
 
-    if (moving) {
-        player.bodyPivot.rotation.z =
-            THREE.MathUtils.lerp(
-                player.bodyPivot.rotation.z,
-                keys.KeyA ? .045 : keys.KeyD ? -.045 : 0,
-                Math.min(1,dt*7)
-            );
-    } else {
-        player.bodyPivot.rotation.z =
-            THREE.MathUtils.lerp(
-                player.bodyPivot.rotation.z,
-                0,
-                Math.min(1,dt*5)
-            );
-    }
+ if(moving){
+  player.bodyPivot.rotation.z=THREE.MathUtils.lerp(
+   player.bodyPivot.rotation.z,
+   keys.KeyA?.045:keys.KeyD?-.045:0,
+   Math.min(1,dt*7)
+  );
+ }else{
+  player.bodyPivot.rotation.z=THREE.MathUtils.lerp(
+   player.bodyPivot.rotation.z,0,Math.min(1,dt*5)
+  );
+ }
 };
 
-/* ---------- CAMERA SMOOTHING ---------- */
+/* ---------- SMOOTHER CAMERA ---------- */
 
-const originalUpdateCamera = updateCamera;
+const originalUpdateCamera=updateCamera;
 
-updateCamera = function(dt) {
-    originalUpdateCamera(Math.min(dt,.04));
+updateCamera=function(dt){
+ originalUpdateCamera(Math.min(dt,.04));
 };
 
-/* ---------- CLEAN UP VOICES WHEN LEAVING ---------- */
+/* ---------- CLEAN UP VOICE WHEN RETURNING TO MENU ---------- */
 
-const originalReturnToMenu = returnToMenu;
+const originalReturnToMenu=returnToMenu;
 
-returnToMenu = function() {
-    stopCharacterDialogue();
-    originalReturnToMenu();
+returnToMenu=function(){
+ stopCharacterDialogue();
+ originalReturnToMenu();
 };
 
+/* ---------- FINAL STARTUP SETTINGS ---------- */
 
-/* =========================================================
-   V0.9.1 CHROMEBOOK PERFORMANCE FIX
-   Simplifies building geometry so the world loads faster.
-========================================================= */
+// Harbor City is never locked by chapter progress.
+harborUnlocked=true;
 
-createBuilding = function(x, z, suburban = false, harbor = false) {
-    const width = (suburban ? 18 : 14) + Math.random() * 10;
-    const depth = (suburban ? 18 : 14) + Math.random() * 10;
+if(typeof updateHarborGate==="function"){
+ updateHarborGate();
+}
 
-    let height = suburban
-        ? 8 + Math.random() * 14
-        : 18 + Math.random() * 55;
+// Show the full mission count in the mission panel.
+$("missionCount").textContent="Missions: 0 / 265";
 
-    if (harbor && !suburban) {
-        height = 35 + Math.random() * 65;
-    }
+// Final update message.
+console.log("THEFT AUTO V1.0 loaded.");
+console.log("13 story missions + 252 additional missions.");
+console.log("Both cities are open from the beginning.");
+console.log("Mission board: press M.");
 
-    const material =
-        mats.building[Math.floor(Math.random() * mats.building.length)];
-
-    // Main building
-    box(x, height / 2 + .35, z, width, height, depth, material);
-
-    // Roof
-    box(
-        x, height + .45, z,
-        width + .5, .3, depth + .5,
-        mats.metal
-    );
-
-    // A small number of windows instead of hundreds per building
-    const windowMaterial = mats.window;
-
-    for (const side of [-1, 1]) {
-        for (let floor = 1; floor <= 3; floor++) {
-            const y = Math.min(floor * 4, height - 2);
-
-            box(
-                x - width * .22, y,
-                z + side * (depth / 2 + .05),
-                2, 2, .08,
-                windowMaterial
-            );
-
-            box(
-                x + width * .22, y,
-                z + side * (depth / 2 + .05),
-                2, 2, .08,
-                windowMaterial
-            );
-        }
-    }
-
-    // Front entrance
-    box(
-        x, 1.5, z + depth / 2 + .06,
-        2, 3, .12,
-        mats.metal
-    );
-};
-
-console.log("THEFT AUTO V0.9.1 performance fix loaded.");
-
-     
-console.log("THEFT AUTO V0.9 realism and character voices loaded.");
-
- 
 </script>
 </body>
 </html>
