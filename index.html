@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -75,10 +76,34 @@ button:hover{background:#70f3df}
   <div class="subtitle">WELCOME TO THE CITY</div>
   <p>Explore a huge city, drive cars and complete missions.</p>
   <br>
-  <button onclick="startGame()">START GAME</button>
+  <button id="startButton">START GAME</button>
   <p style="font-size:12px;color:#a9bac5;margin-top:25px">
    VERSION 0.1 • 3D CITY PROTOTYPE
   </p>
+ </div>
+</div>
+
+<div id="tutorial" style="
+ display:none;position:fixed;inset:0;z-index:20;
+ background:#101923f2;align-items:center;justify-content:center;
+ padding:20px;overflow-y:auto;">
+ <div style="
+ background:#19283a;border:2px solid #42e0d0;border-radius:18px;
+ padding:28px;width:min(520px,95%);text-align:center;
+ box-shadow:0 0 35px #42e0d055;">
+  <h1 style="color:#42e0d0;font-size:34px;margin:0 0 10px;">CITY TUTORIAL</h1>
+  <p>Welcome to THEFT AUTO! Here's how to get started.</p>
+  <div style="text-align:left;line-height:1.65;margin:20px 0;">
+   <p>🚶 <b>WASD</b> — Walk around the city</p>
+   <p>🏃 <b>SHIFT</b> — Run</p>
+   <p>🦘 <b>SPACE</b> — Jump</p>
+   <p>📷 <b>Hold left mouse button and move</b> — Rotate the camera</p>
+   <p>🚗 <b>E</b> — Enter a nearby car or exit your current car</p>
+   <p>🛞 <b>WASD while driving</b> — Drive and steer</p>
+   <p>💰 <b>Green marker</b> — Travel to it to complete a mission and earn $500</p>
+   <p>⏸️ <b>ESC or PAUSE</b> — Pause or resume</p>
+  </div>
+  <button id="tutorialDone">LET'S PLAY!</button>
  </div>
 </div>
 
@@ -102,7 +127,7 @@ button:hover{background:#70f3df}
  <canvas id="minimap" width="145" height="145"></canvas>
 </div>
 
-<button id="pause" onclick="togglePause()">PAUSE</button>
+<button id="pause">PAUSE</button>
 
 <script type="module">
 import * as THREE from
@@ -130,6 +155,15 @@ const menu=document.getElementById("menu");
 const hud=document.getElementById("hud");
 const pauseBtn=document.getElementById("pause");
 const message=document.getElementById("message");
+const tutorial=document.getElementById("tutorial");
+
+document.getElementById("startButton").addEventListener("click",startGame);
+pauseBtn.addEventListener("click",togglePause);
+document.getElementById("tutorialDone").addEventListener("click",()=>{
+ tutorial.style.display="none";
+ paused=false;
+ showMessage("Welcome to THEFT AUTO!");
+});
 
 const mats={
  grass:new THREE.MeshStandardMaterial({color:0x315c45}),
@@ -165,7 +199,9 @@ function startGame(){
  menu.style.display="none";
  hud.style.display="block";
  pauseBtn.style.display="block";
+ paused=true;
  init();
+ tutorial.style.display="flex";
  animate();
 }
 
